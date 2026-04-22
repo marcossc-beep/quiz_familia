@@ -1,0 +1,57 @@
+@baseUrl = http://localhost:3000
+
+### 1. Criar o Formulário
+# @name criarFormulario
+POST {{baseUrl}}/formularios
+Content-Type: application/json
+
+{
+    "titulo": "Quiz de Programação Clean Code",
+    "descricao": "Avalie seus conhecimentos em princípios SOLID e boas práticas."
+}
+
+### 2. Adicionar Questão 1 (Use o ID retornado acima, ex: 1)
+POST {{baseUrl}}/questoes
+Content-Type: application/json
+
+{
+    "formulario_id": 1,
+    "enunciado": "O que significa a sigla SRP no SOLID?",
+    "opcao_a": "Single Responsibility Principle",
+    "opcao_b": "Simple Registry Process",
+    "opcao_c": "Software Recovery Protocol",
+    "opcao_d": "System Robustness Plan",
+    "resposta_correta": "A",
+    "peso": 10
+}
+
+### 3. Adicionar Questão 2
+POST {{baseUrl}}/questoes
+Content-Type: application/json
+
+{
+    "formulario_id": 1,
+    "enunciado": "No Clean Architecture, onde deve ficar a lógica de negócio?",
+    "opcao_a": "No Banco de Dados",
+    "opcao_b": "Nos Controllers",
+    "opcao_c": "Nas Entidades/Casos de Uso",
+    "opcao_d": "No Front-end",
+    "resposta_correta": "C",
+    "peso": 10
+}
+
+### 4. Responder o Quiz (Simular Usuário)
+POST {{baseUrl}}/resultados
+Content-Type: application/json
+
+{
+    "formulario_id": 1,
+    "nome_usuario": "Dev Senior",
+    "respostas": [
+        { "questao_id": 1, "opcao": "A" },
+        { "questao_id": 2, "opcao": "C" }
+    ]
+}
+
+### 5. Ver o Ranking do Formulário
+GET {{baseUrl}}/rankings/1

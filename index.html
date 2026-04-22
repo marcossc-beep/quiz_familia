@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Quiz - Clean Code</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --text: #1e293b;
+            --card: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .hidden { display: none; }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+
+        .opcao-btn {
+            background-color: #f1f5f9;
+            color: var(--text);
+            text-align: left;
+            font-weight: normal;
+        }
+
+        .opcao-btn:hover { background-color: #e2e8f0; }
+
+        .ranking-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        h2 { margin-top: 0; color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="step-home">
+        <h2>Bem-vindo ao Quiz</h2>
+        <input type="text" id="user-name" placeholder="Digite seu nome">
+        <select id="quiz-select">
+            <option value="">Selecione um Quiz</option>
+        </select>
+        <button onclick="iniciarQuiz()">Começar!</button>
+    </div>
+
+    <div id="step-quiz" class="hidden">
+        <h3 id="pergunta-enunciado"></h3>
+        <div id="opcoes-container"></div>
+        <p><small id="progresso"></small></p>
+    </div>
+
+    <div id="step-resultado" class="hidden">
+        <h2>Resultado Final</h2>
+        <p id="msg-nota"></p>
+        <button onclick="verRanking()">Ver Ranking</button>
+        <button onclick="location.reload()">Voltar ao Início</button>
+    </div>
+
+    <div id="step-ranking" class="hidden">
+        <h2>Ranking</h2>
+        <div id="ranking-lista"></div>
+        <button onclick="location.reload()">Novo Quiz</button>
+    </div>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:3000';
+    let state = {
+        user: '',
+        quizId: null,
+        questoes: [],
+        indexAtual: 0,
+        respostas: []
+    };
+
+    // Inicialização: Carregar Quizzes
+    async function carregarQuizzes() {
+        try {
+            const res = await fetch(`${API_URL}/formularios`);
+            const quizzes = await res.json();
+            const select = document.getElementById('quiz-select');
+            quizzes.forEach(q => {
+                const opt = document.createElement('option');
+                opt.value = q.id;
+                opt.textContent = q.titulo;
+                select.appendChild(opt);
+            });
+        } catch (err) {
+            console.error("Erro ao carregar quizzes:", err);
+        }
+    }
+
+    async function iniciarQuiz() {
+        const nome = document.getElementById('user-name').value;
+        const quizId = document.getElementById('quiz-select').value;
+
+        if (!nome || !quizId) return alert("Preencha seu nome e selecione um quiz!");
+
+        state.user = nome;
+        state.quizId = quizId;
+
+        const res = await fetch(`${API_URL}/formularios/${quizId}/questoes`);
+        state.questoes = await res.json();
+
+        if (state.questoes.length === 0) return alert("Este quiz não possui questões.");
+
+        mostrarPasso('step-quiz');
+        renderizarQuestao();
+    }
+
+    function renderizarQuestao() {
+        const q = state.questoes[state.indexAtual];
+        document.getElementById('pergunta-enunciado').textContent = q.enunciado;
+        document.getElementById('progresso').textContent = `Questão ${state.indexAtual + 1} de ${state.questoes.length}`;
+        
+        const container = document.getElementById('opcoes-container');
+        container.innerHTML = '';
+
+        ['a', 'b', 'c', 'd'].forEach(letra => {
+            const btn = document.createElement('button');
+            btn.className = 'opcao-btn';
+            btn.textContent = `${letra.toUpperCase()}) ${q['opcao_' + letra]}`;
+            btn.onclick = () => responder(q.id, letra.toUpperCase());
+            container.appendChild(btn);
+        });
+    }
+
+    function responder(questaoId, opcao) {
+        state.respostas.push({ questao_id: questaoId, opcao });
+        
+        if (state.indexAtual + 1 < state.questoes.length) {
+            state.indexAtual++;
+            renderizarQuestao();
+        } else {
+            finalizarQuiz();
+        }
+    }
+
+    async function finalizarQuiz() {
+        const payload = {
+            formulario_id: parseInt(state.quizId),
+            nome_usuario: state.user,
+            respostas: state.respostas
+        };
+
+        const res = await fetch(`${API_URL}/resultados`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        document.getElementById('msg-nota').innerHTML = `Parabéns <strong>${data.nome}</strong>!<br>Sua nota final foi: <strong>${data.nota}</strong>`;
+        mostrarPasso('step-resultado');
+    }
+
+    async function verRanking() {
+        const res = await fetch(`${API_URL}/rankings/${state.quizId}`);
+        const ranking = await res.json();
+        
+        const lista = document.getElementById('ranking-lista');
+        lista.innerHTML = ranking.map((r, i) => `
+            <div class="ranking-item">
+                <span>${i + 1}º ${r.nome_usuario}</span>
+                <strong>${r.pontuacao} pts</strong>
+            </div>
+        `).join('');
+
+        mostrarPasso('step-ranking');
+    }
+
+    function mostrarPasso(id) {
+        document.querySelectorAll('#app > div').forEach(div => div.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    carregarQuizzes();
+</script>
+
+</body>
+</html>
